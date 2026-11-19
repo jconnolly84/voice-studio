@@ -4,8 +4,11 @@
 export type WebGPUVerdict = "accepted" | "rejected";
 
 export type ToWorker =
-  | { type: "load"; engine: "auto" | "wasm"; warmupVoice: string; verdicts: Record<string, WebGPUVerdict> }
-  | { type: "synth"; id: number; text: string; voice: string; speed: number };
+  | { type: "load"; engine: "auto" | "wasm"; verdicts: Record<string, WebGPUVerdict> }
+  | { type: "synth"; id: number; text: string; voice: VoiceSpec; speed: number };
+
+/** One voice, or a blend of two British voices (`weight` = share of voice A). */
+export type VoiceSpec = { kind: "single"; id: string } | { kind: "mix"; a: string; b: string; weight: number };
 
 export type FromWorker =
   | { type: "load-progress"; loaded: number; total: number; file: string }

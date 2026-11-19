@@ -432,3 +432,46 @@ Every day, the Sun warms oceans, rivers and lakes. Water slowly rises into the a
 
 [excited] And then the whole journey begins again!
 [normal] Thanks for listening.`;
+
+// ---------------------------------------------------------------------------
+// Pronunciation fixes
+// ---------------------------------------------------------------------------
+
+export interface PronunciationRule {
+  /** The word or phrase as written in the script. */
+  word: string;
+  /** How to spell it so the voice says it correctly. */
+  sayAs: string;
+}
+
+function escapeRegExp(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/**
+ * Replaces whole words/phrases (case-insensitive) with a respelling, so names
+ * like "Siobhan" can be said as "shi-vawn". Longer phrases are matched first.
+ * Applied only to spoken text, after cues are removed.
+ */
+export function applyPronunciations(text: string, rules: PronunciationRule[]): string {
+  const usable = rules
+    .map((r) => ({ word: r.word.trim(), sayAs: r.sayAs.trim().replace(/[[\]]/g, "") }))
+    .filter((r) => r.word && r.sayAs)
+    .sort((a, b) => b.word.length - a.word.length);
+  if (!usable.length) return text;
+  const map = new Map(usable.map((r) => [r.word.toLowerCase(), r.sayAs]));
+  const pattern = new RegExp(
+    `(?<![\\p{L}\\p{N}])(?:${usable.map((r) => escapeRegExp(r.word).replace(/\s+/g, "\\s+")).join("|")})(?![\\p{L}\\p{N}])`,
+    "giu",
+  );
+  return text.replace(pattern, (m) => map.get(m.toLowerCase().replace(/\s+/g, " ")) ?? m);
+}
+
+/** Returns a copy of the parsed script with pronunciation fixes applied to the speech. */
+export function withPronunciations(parsed: ParsedScript, rules: PronunciationRule[]): ParsedScript {
+  if (!rules.some((r) => r.word.trim() && r.sayAs.trim())) return parsed;
+  return {
+    ...parsed,
+    items: parsed.items.map((item) => (item.type === "speech" ? { ...item, text: applyPronunciations(item.text, rules) } : item)),
+  };
+}

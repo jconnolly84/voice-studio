@@ -76,6 +76,31 @@
             <p>Any other bracketed text, like <code>[laughs]</code>, is skipped and you’ll see a warning. A blank line between paragraphs adds a short natural gap.</p>
           </div>
         </details>
+
+        <details class="cue-guide" id="pron-guide">
+          <summary>Pronunciation fixes<span id="pron-count"></span></summary>
+          <div class="cue-guide-body">
+            <p>If the voice says a name or word wrongly, spell it the way it sounds. Every time the word appears in your script, the voice will say your spelling instead. Your script text doesn’t change.</p>
+            <ul class="pron-list" id="pron-list"></ul>
+            <button type="button" class="btn btn-secondary" id="pron-add">Add a word</button>
+            <p class="hint">Split words into sounds with hyphens, like <code>shi-vawn</code> or <code>nee-am</code>. Try a few spellings and press play to hear each one.</p>
+          </div>
+        </details>
+
+        <details class="cue-guide" id="tips-guide">
+          <summary>Tips for natural-sounding narration</summary>
+          <div class="cue-guide-body">
+            <ul class="tips">
+              <li><strong>Punctuation shapes the voice.</strong> A comma adds a short breath, and a full stop gives a proper ending. A question mark lifts the end of a question.</li>
+              <li><strong>Keep sentences short.</strong> Aim for under about 25 words. Long sentences tend to sound flat.</li>
+              <li><strong>Use dashes and ellipses for drama.</strong> “And then — silence.” or “Wait for it…” add a natural hesitation.</li>
+              <li><strong>Write numbers how you’d say them</strong> if they come out oddly: “nineteen sixty-six” rather than “1966”, “twenty-five percent” rather than “25%”.</li>
+              <li><strong>Spell out abbreviations</strong> that should be read as words, and use full stops between letters you want read separately: “N.H.S.”</li>
+              <li><strong>Leave a blank line between paragraphs</strong> for a natural gap, and use <code>[pause]</code> where you need a longer one.</li>
+              <li><strong>Try a couple of voices and speeds.</strong> A slightly slower speed (0.9×) often sounds calmer and clearer for narration.</li>
+            </ul>
+          </div>
+        </details>
       </section>
 
       <div class="rack">
@@ -84,10 +109,45 @@
             <h2 id="voice-heading">Voice</h2>
           </div>
           <fieldset class="voices">
-            <legend class="visually-hidden">Choose a British English voice</legend>
+            <legend class="visually-hidden">Choose a voice</legend>
             <div class="voice-list" id="voice-list"><!-- filled by main.ts --></div>
+            <p class="hint">These four British English voices sound the most natural. Previews use the speaking speed below.</p>
+
+            <details class="voice-group" id="more-voices">
+              <summary>More British voices</summary>
+              <p class="hint">Kokoro trained these on less audio, so they usually sound less natural than the four above. Have a listen anyway, because one might suit your project.</p>
+              <div class="voice-list" id="voice-list-more"></div>
+            </details>
+
+            <details class="voice-group" id="voice-mixer">
+              <summary>Mix your own British voice</summary>
+              <p class="hint">Blend two voices to make a new one. Mixing is a real Kokoro feature: it combines the two voices’ settings, so the result sits somewhere between them.</p>
+              <div class="voice-list" id="mix-tile"></div>
+              <div class="mixer">
+                <div class="mix-field">
+                  <label for="mix-a">First voice</label>
+                  <select id="mix-a"></select>
+                </div>
+                <div class="mix-field">
+                  <label for="mix-b">Second voice</label>
+                  <select id="mix-b"></select>
+                </div>
+                <div class="mix-field mix-field-wide">
+                  <div class="speed-row">
+                    <label for="mix-weight">Blend</label>
+                    <output id="mix-weight-value" for="mix-weight"></output>
+                  </div>
+                  <input id="mix-weight" type="range" min="10" max="90" step="5" value="60" />
+                </div>
+              </div>
+            </details>
+
+            <details class="voice-group" id="american-voices">
+              <summary>American English voices</summary>
+              <p class="hint">These have American accents and pronunciation (“color”, “tomayto”). Only use them if your project needs an American voice.</p>
+              <div class="voice-list" id="voice-list-american"></div>
+            </details>
           </fieldset>
-          <p class="hint">All four are British English voices from Kokoro. Previews use the speaking speed below.</p>
 
           <div class="field field-speed">
             <div class="speed-row">

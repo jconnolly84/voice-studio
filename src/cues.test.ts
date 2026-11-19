@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildPlan, chunkCost, chunkText, interpretCue, parseScript, splitSentences, CHUNK_BUDGET, EXAMPLE_SCRIPT } from "./cues";
+import { applyPronunciations, withPronunciations, buildPlan, chunkCost, chunkText, interpretCue, parseScript, splitSentences, CHUNK_BUDGET, EXAMPLE_SCRIPT } from "./cues";
 
 describe("interpretCue", () => {
   it("recognises pause variants", () => {
@@ -72,5 +72,25 @@ describe("chunking", () => {
     expect(plan.map((s) => s.type)).toEqual(["speech", "silence", "speech", "silence", "speech"]);
     expect(plan[1]).toMatchObject({ seconds: 2, reason: "pause" });
     expect(plan[3]).toMatchObject({ reason: "paragraph" });
+  });
+});
+
+describe("pronunciations", () => {
+  it("replaces whole words case-insensitively, longest first", () => {
+    const rules = [
+      { word: "Siobhan", sayAs: "shi-vawn" },
+      { word: "GIF", sayAs: "jif" },
+      { word: "New York", sayAs: "Noo York" },
+      { word: "", sayAs: "ignored" },
+    ];
+    expect(applyPronunciations("siobhan made a GIF in New  York, not GIFs.", rules)).toBe("shi-vawn made a jif in Noo York, not GIFs.");
+  });
+  it("does not match inside other words and strips brackets from respellings", () => {
+    expect(applyPronunciations("Cat concatenate", [{ word: "cat", sayAs: "[kat]" }])).toBe("kat concatenate");
+  });
+  it("only changes speech, never cues", () => {
+    const p = withPronunciations(parseScript("[pause] Pause here."), [{ word: "pause", sayAs: "paws" }]);
+    expect(p.items[0]).toEqual({ type: "pause", seconds: 0.8 });
+    expect(p.items[1]).toMatchObject({ text: "paws here." });
   });
 });

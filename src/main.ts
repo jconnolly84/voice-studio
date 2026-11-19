@@ -6,7 +6,9 @@ import "./styles.css";
 
 import {
   APPROX_MODEL_MB,
+  BRITISH_VOICES,
   CACHE_NAMES,
+  DEFAULT_MIX,
   DEFAULT_VOICE,
   EXPORT_SAMPLE_RATE,
   MAX_SCRIPT_CHARS,
@@ -18,10 +20,23 @@ import {
   SPEED_MAX,
   SPEED_MIN,
   VOICES,
+  mixLabel,
   voiceById,
+  type VoiceGroup,
   type VoiceId,
+  type VoiceMix,
 } from "./config";
-import { EXAMPLE_SCRIPT, STYLES, buildPlan, formatSeconds, parseScript, type ParsedScript } from "./cues";
+import {
+  EXAMPLE_SCRIPT,
+  STYLES,
+  applyPronunciations,
+  buildPlan,
+  formatSeconds,
+  parseScript,
+  withPronunciations,
+  type ParsedScript,
+  type PronunciationRule,
+} from "./cues";
 import {
   applyFades,
   applyGain,
@@ -36,7 +51,7 @@ import {
   toInt16,
   trimSilence,
 } from "./audio";
-import type { FromMp3Worker, FromWorker, ToWorker, WebGPUVerdict } from "./messages";
+import type { FromMp3Worker, FromWorker, ToWorker, VoiceSpec, WebGPUVerdict } from "./messages";
 import { SoundMeter, Waveform } from "./visuals";
 
 // ---------------------------------------------------------------------------
@@ -54,6 +69,19 @@ const el = {
   useExample: $<HTMLButtonElement>("use-example"),
   clearScript: $<HTMLButtonElement>("clear-script"),
   voiceList: $("voice-list"),
+  voiceListMore: $("voice-list-more"),
+  voiceListAmerican: $("voice-list-american"),
+  moreDetails: $<HTMLDetailsElement>("more-voices"),
+  americanDetails: $<HTMLDetailsElement>("american-voices"),
+  mixDetails: $<HTMLDetailsElement>("voice-mixer"),
+  mixTile: $("mix-tile"),
+  mixA: $<HTMLSelectElement>("mix-a"),
+  mixB: $<HTMLSelectElement>("mix-b"),
+  mixWeight: $<HTMLInputElement>("mix-weight"),
+  mixWeightValue: $<HTMLOutputElement>("mix-weight-value"),
+  pronList: $("pron-list"),
+  pronAdd: $<HTMLButtonElement>("pron-add"),
+  pronCount: $("pron-count"),
   speed: $<HTMLInputElement>("speed"),
   speedValue: $<HTMLOutputElement>("speed-value"),
   speedReset: $<HTMLButtonElement>("speed-reset"),
@@ -155,7 +183,9 @@ function setValidation(message: string | null) {
 type EngineState = "idle" | "loading" | "ready" | "error";
 
 const state = {
-  voice: (voiceById(store.get("voice") ?? "")?.id ?? DEFAULT_VOICE) as VoiceId,
+  voice: (store.get("voice") === "mix" ? "mix" : (voiceById(store.get("voice") ?? "")?.id ?? DEFAULT_VOICE)) as VoiceId | "mix",
+  mix: loadMix(),
+  pronunciations: loadPronunciations(),
   speed: clampSpeed(parseFloat(store.get("speed") ?? "1")),
   engine: "idle" as EngineState,
   device: null as "webgpu" | "wasm" | null,
@@ -298,7 +328,7 @@ function ensureEngine(onProgress: (fraction: number | null, label: string) => vo
       }
     };
   });
-  w.postMessage({ type: "load", engine: engineMode(), warmupVoice: state.voice, verdicts: loadVerdicts() } satisfies ToWorker);
+  w.postMessage({ type: "load", engine: engineMode(), verdicts: loadVerdicts() } satisfies ToWorker);
   return loadPromise;
 }
 
@@ -338,7 +368,7 @@ function handleLoadProgress(msg: FromWorker, onProgress: (fraction: number | nul
   }
 }
 
-function synth(text: string, voice: VoiceId, speed: number): Promise<{ samples: Float32Array; sampleRate: number }> {
+function synth(text: string, voice: VoiceSpec, speed: number): Promise<{ samples: Float32Array; sampleRate: number }> {
   const id = ++synthId;
   const w = getWorker();
   return new Promise((resolve, reject) => {
@@ -454,81 +484,156 @@ function setBusy(busy: boolean, what: "generate" | "load" | "preview" = "generat
 // ---------------------------------------------------------------------------
 const previewPlayer = new Audio();
 const previewCache = new Map<string, string>();
-let previewingVoice: VoiceId | null = null;
+let previewingKey: string | null = null;
 
-function renderVoices() {
-  el.voiceList.innerHTML = "";
-  for (const v of VOICES) {
-    const tile = document.createElement("div");
-    tile.className = "voice";
-    tile.dataset.voice = v.id;
-    tile.innerHTML = `
-      <input type="radio" name="voice" id="voice-${v.id}" value="${v.id}" />
-      <label for="voice-${v.id}">
-        <span class="voice-initial" aria-hidden="true">${v.name[0]}</span>
-        <span class="voice-text">
-          <span class="voice-name">${v.name}</span>
-          <span class="voice-desc">${v.gender}, British English. ${v.description}</span>
-        </span>
-      </label>
-      <button type="button" class="voice-preview" aria-label="Preview ${v.name}" data-voice="${v.id}">
-        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>
-      </button>`;
-    const radio = tile.querySelector("input")!;
-    radio.checked = v.id === state.voice;
-    radio.addEventListener("change", () => {
-      if (radio.checked) {
-        state.voice = v.id;
-        store.set("voice", v.id);
-        markStale();
-      }
-    });
-    tile.querySelector<HTMLButtonElement>(".voice-preview")!.addEventListener("click", () => void previewVoice(v.id));
-    el.voiceList.appendChild(tile);
-  }
+const PLAY_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>`;
+
+/** What the worker should use for the current selection. */
+function currentSpec(): VoiceSpec {
+  if (state.voice === "mix") return { kind: "mix", a: state.mix.a, b: state.mix.b, weight: state.mix.weight };
+  return { kind: "single", id: state.voice };
 }
 
-async function previewVoice(voice: VoiceId) {
-  if (state.busy) return;
-  const info = voiceById(voice)!;
-  // Previewing a voice also selects it.
-  const radio = document.getElementById(`voice-${voice}`) as HTMLInputElement;
-  if (!radio.checked) {
-    radio.checked = true;
-    radio.dispatchEvent(new Event("change"));
+function currentVoiceLabel(): string {
+  return state.voice === "mix" ? `your mix (${mixLabel(state.mix)})` : voiceById(state.voice)!.name;
+}
+
+function selectVoice(value: VoiceId | "mix") {
+  state.voice = value;
+  store.set("voice", value);
+  const radio = document.getElementById(`voice-${value}`) as HTMLInputElement | null;
+  if (radio && !radio.checked) radio.checked = true;
+  markStale();
+}
+
+function voiceTile(id: string, name: string, initial: string, desc: string, onPreview: (btn: HTMLButtonElement) => void): HTMLElement {
+  const tile = document.createElement("div");
+  tile.className = "voice";
+  tile.dataset.voice = id;
+  tile.innerHTML = `
+    <input type="radio" name="voice" id="voice-${id}" value="${id}" />
+    <label for="voice-${id}">
+      <span class="voice-initial" aria-hidden="true">${escapeHtml(initial)}</span>
+      <span class="voice-text">
+        <span class="voice-name">${escapeHtml(name)}</span>
+        <span class="voice-desc">${escapeHtml(desc)}</span>
+      </span>
+    </label>
+    <button type="button" class="voice-preview" aria-label="Preview ${escapeHtml(name)}" data-voice="${id}">${PLAY_ICON}</button>`;
+  const radio = tile.querySelector("input")!;
+  radio.checked = id === state.voice;
+  radio.addEventListener("change", () => {
+    if (radio.checked) selectVoice(id as VoiceId | "mix");
+  });
+  const btn = tile.querySelector<HTMLButtonElement>(".voice-preview")!;
+  btn.addEventListener("click", () => onPreview(btn));
+  return tile;
+}
+
+function renderVoices() {
+  const lists: Record<VoiceGroup, HTMLElement> = { main: el.voiceList, more: el.voiceListMore, american: el.voiceListAmerican };
+  for (const list of Object.values(lists)) list.innerHTML = "";
+  for (const v of VOICES) {
+    const desc = `${v.gender}, ${v.accent}. ${v.description}`;
+    lists[v.group].appendChild(
+      voiceTile(v.id, v.name, v.name[0], desc, (btn) => {
+        selectVoice(v.id);
+        void playSample(`voice:${v.id}`, `Hello, I'm ${v.name}. This is how your narration will sound with my voice.`, { kind: "single", id: v.id }, btn, v.name);
+      }),
+    );
   }
-  if (previewingVoice === voice && !previewPlayer.paused) {
+
+  // The mixer: a selectable "Your mix" voice plus its controls.
+  el.mixTile.innerHTML = "";
+  el.mixTile.appendChild(
+    voiceTile("mix", "Your mix", "+", mixLabel(state.mix), (btn) => {
+      selectVoice("mix");
+      void playSample(`mix:${JSON.stringify(state.mix)}`, "Hello, this is my mixed voice. This is how your narration will sound.", currentSpec(), btn, "your mix");
+    }),
+  );
+  for (const select of [el.mixA, el.mixB]) {
+    select.innerHTML = BRITISH_VOICES.map((v) => `<option value="${v.id}">${escapeHtml(v.name)} (${v.gender.toLowerCase()})</option>`).join("");
+  }
+  el.mixA.value = state.mix.a;
+  el.mixB.value = state.mix.b;
+  el.mixWeight.value = String(Math.round(state.mix.weight * 100));
+  renderMix();
+
+  // Open the group that holds the saved choice so it isn't hidden.
+  const info = state.voice === "mix" ? null : voiceById(state.voice);
+  if (state.voice === "mix") el.mixDetails.open = true;
+  else if (info?.group === "more") el.moreDetails.open = true;
+  else if (info?.group === "american") el.americanDetails.open = true;
+}
+
+function renderMix() {
+  const pa = Math.round(state.mix.weight * 100);
+  const a = voiceById(state.mix.a)!.name;
+  const b = voiceById(state.mix.b)!.name;
+  el.mixWeightValue.textContent = `${pa}% ${a}, ${100 - pa}% ${b}`;
+  el.mixWeight.setAttribute("aria-valuetext", `${pa}% ${a} and ${100 - pa}% ${b}`);
+  const desc = el.mixTile.querySelector(".voice-desc");
+  if (desc) desc.textContent = state.mix.a === state.mix.b ? `${a} only (pick two different voices to mix)` : mixLabel(state.mix);
+}
+
+function onMixChange() {
+  state.mix = {
+    a: el.mixA.value as VoiceId,
+    b: el.mixB.value as VoiceId,
+    weight: Math.min(0.9, Math.max(0.1, parseInt(el.mixWeight.value, 10) / 100)),
+  };
+  store.set("mix", JSON.stringify(state.mix));
+  renderMix();
+  selectVoice("mix");
+}
+el.mixA.addEventListener("change", onMixChange);
+el.mixB.addEventListener("change", onMixChange);
+el.mixWeight.addEventListener("input", onMixChange);
+
+function loadMix(): VoiceMix {
+  try {
+    const m = JSON.parse(store.get("mix") ?? "null") as VoiceMix | null;
+    const ok = (id: unknown) => BRITISH_VOICES.some((v) => v.id === id);
+    if (m && ok(m.a) && ok(m.b) && typeof m.weight === "number") return { a: m.a, b: m.b, weight: Math.min(0.9, Math.max(0.1, m.weight)) };
+  } catch {
+    /* fall through */
+  }
+  return { ...DEFAULT_MIX };
+}
+
+/**
+ * Generates and plays a short sample (voice previews and pronunciation checks).
+ * Pressing the same button again while it plays stops it.
+ */
+async function playSample(key: string, text: string, spec: VoiceSpec, button: HTMLButtonElement, what: string) {
+  if (state.busy) return;
+  const cacheKey = `${key}|${JSON.stringify(spec)}|${state.speed}|${text}`;
+  if (previewingKey === cacheKey && !previewPlayer.paused) {
     previewPlayer.pause();
     return;
   }
-  const key = `${voice}@${state.speed}`;
-  const button = el.voiceList.querySelector<HTMLButtonElement>(`.voice-preview[data-voice="${voice}"]`)!;
   setError(null);
   try {
-    let url = previewCache.get(key);
+    let url = previewCache.get(cacheKey);
     if (!url) {
       setBusy(true, "preview");
       button.dataset.loading = "true";
-      announce(`Preparing a preview of ${info.name}`);
+      announce(`Preparing a preview of ${what}`);
       if (state.engine !== "ready") {
         show(el.progress, true);
         setStage("load");
         await ensureEngine(setProgress);
         show(el.progress, false);
       }
-      const { samples, sampleRate } = await synth(
-        `Hello, I'm ${info.name}. This is how your narration will sound with my voice.`,
-        voice,
-        state.speed,
-      );
+      const { samples, sampleRate } = await synth(text, spec, state.speed);
       limit(samples);
       url = URL.createObjectURL(encodeWav(toInt16(samples), sampleRate));
-      previewCache.set(key, url);
+      previewCache.set(cacheKey, url);
     }
-    previewingVoice = voice;
+    previewingKey = cacheKey;
     previewPlayer.src = url;
     await previewPlayer.play();
-    announce(`Playing a preview of ${info.name}`);
+    announce(`Playing a preview of ${what}`);
   } catch (err) {
     show(el.progress, false);
     setError(err instanceof Error ? err.message : String(err));
@@ -537,6 +642,90 @@ async function previewVoice(voice: VoiceId) {
     if (state.busy) setBusy(false);
   }
 }
+
+// ---------------------------------------------------------------------------
+// Pronunciation fixes
+// ---------------------------------------------------------------------------
+function loadPronunciations(): PronunciationRule[] {
+  try {
+    const rules = JSON.parse(store.get("pronunciations") ?? "[]") as PronunciationRule[];
+    if (Array.isArray(rules)) return rules.filter((r) => typeof r.word === "string" && typeof r.sayAs === "string").slice(0, 50);
+  } catch {
+    /* ignore */
+  }
+  return [];
+}
+
+function savePronunciations() {
+  store.set("pronunciations", JSON.stringify(state.pronunciations));
+  updatePronunciationSummary();
+  markStale();
+}
+
+function updatePronunciationSummary() {
+  const n = state.pronunciations.filter((r) => r.word.trim() && r.sayAs.trim()).length;
+  el.pronCount.textContent = n ? ` (${n})` : "";
+}
+
+function renderPronunciations(focusIndex?: number) {
+  el.pronList.innerHTML = "";
+  state.pronunciations.forEach((rule, i) => {
+    const row = document.createElement("li");
+    row.className = "pron-row";
+    row.innerHTML = `
+      <div class="pron-field">
+        <label for="pron-word-${i}">Word in your script</label>
+        <input type="text" id="pron-word-${i}" maxlength="40" autocomplete="off" spellcheck="false" />
+      </div>
+      <div class="pron-field">
+        <label for="pron-say-${i}">Say it like</label>
+        <input type="text" id="pron-say-${i}" maxlength="60" autocomplete="off" spellcheck="false" />
+      </div>
+      <div class="pron-actions">
+        <button type="button" class="voice-preview pron-hear" aria-label="Hear row ${i + 1}">${PLAY_ICON}</button>
+        <button type="button" class="btn btn-quiet pron-remove" aria-label="Remove row ${i + 1}">Remove</button>
+      </div>`;
+    const word = row.querySelector<HTMLInputElement>(`#pron-word-${i}`)!;
+    const say = row.querySelector<HTMLInputElement>(`#pron-say-${i}`)!;
+    word.value = rule.word;
+    say.value = rule.sayAs;
+    word.placeholder = i === 0 ? "Siobhan" : "";
+    say.placeholder = i === 0 ? "shi-vawn" : "";
+    word.addEventListener("input", () => {
+      rule.word = word.value;
+      savePronunciations();
+    });
+    say.addEventListener("input", () => {
+      rule.sayAs = say.value;
+      savePronunciations();
+    });
+    const hear = row.querySelector<HTMLButtonElement>(".pron-hear")!;
+    hear.addEventListener("click", () => {
+      const text = applyPronunciations(rule.word.trim() || rule.sayAs.trim(), [rule]);
+      if (!text.trim()) {
+        setError("Type a word and how to say it first.");
+        return;
+      }
+      void playSample(`pron:${i}`, `${text}.`, currentSpec(), hear, `“${rule.word || rule.sayAs}”`);
+    });
+    row.querySelector<HTMLButtonElement>(".pron-remove")!.addEventListener("click", () => {
+      state.pronunciations.splice(i, 1);
+      savePronunciations();
+      renderPronunciations(Math.min(i, state.pronunciations.length - 1));
+      if (!state.pronunciations.length) el.pronAdd.focus();
+      announce("Pronunciation removed");
+    });
+    el.pronList.appendChild(row);
+  });
+  updatePronunciationSummary();
+  if (focusIndex != null && focusIndex >= 0) document.getElementById(`pron-word-${focusIndex}`)?.focus();
+}
+
+el.pronAdd.addEventListener("click", () => {
+  if (state.pronunciations.length >= 50) return;
+  state.pronunciations.push({ word: "", sayAs: "" });
+  renderPronunciations(state.pronunciations.length - 1);
+});
 
 // ---------------------------------------------------------------------------
 // Script editor
@@ -609,7 +798,7 @@ function validate(focus: boolean): boolean {
 }
 
 function signature(): string {
-  return JSON.stringify([el.script.value, state.voice, state.speed]);
+  return JSON.stringify([el.script.value, currentSpec(), state.speed, state.pronunciations]);
 }
 
 function markStale() {
@@ -689,9 +878,10 @@ async function generate() {
     return;
   }
 
-  const plan = buildPlan(parsed);
+  const plan = buildPlan(withPronunciations(parsed, state.pronunciations));
   const speechSteps = plan.filter((s) => s.type === "speech").length;
-  const voice = state.voice;
+  const voice = currentSpec();
+  const voiceLabel = currentVoiceLabel();
   const baseSpeed = state.speed;
   const sig = signature();
 
@@ -768,8 +958,7 @@ async function generate() {
     el.downloadMp3.setAttribute("aria-disabled", "true");
     el.downloadMp3.textContent = "Preparing MP3…";
     updateDownloadNames();
-    const voiceName = voiceById(voice)!.name;
-    el.takeMeta.textContent = `${formatDuration(duration)} long, voice: ${voiceName}, speed ${baseSpeed.toFixed(2)}×`;
+    el.takeMeta.textContent = `${formatDuration(duration)} long, voice: ${voiceLabel}, speed ${baseSpeed.toFixed(2)}×`;
     show(el.take, true);
     show(el.stale, false);
 
@@ -931,6 +1120,7 @@ function compatibilityCheck(): string | null {
 
 async function init() {
   renderVoices();
+  renderPronunciations();
   renderSpeed();
   const savedScript = store.get("script");
   el.script.value = savedScript ?? EXAMPLE_SCRIPT;

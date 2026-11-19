@@ -1097,3 +1097,114 @@ input[type="range"] {
     border-color: Highlight;
   }
 }
+
+/* ------------------------------------------------------------------ */
+/* Extra voices, mixer, pronunciation fixes, tips                      */
+/* ------------------------------------------------------------------ */
+
+.cue-guide + .cue-guide {
+  margin-top: 0.75rem;
+}
+
+.voice-group {
+  margin-top: 0.9rem;
+  border-top: 1px dashed var(--line-strong);
+  padding-top: 0.4rem;
+}
+.voice-group summary {
+  cursor: pointer;
+  font-weight: 700;
+  padding: 0.5rem 0;
+  border-radius: 8px;
+}
+.voice-group > .hint {
+  margin: 0 0 0.7rem;
+}
+
+.mixer {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
+.mix-field label {
+  display: block;
+  font-weight: 700;
+  font-size: 0.95rem;
+  margin-bottom: 0.3rem;
+}
+.mix-field-wide {
+  grid-column: 1 / -1;
+}
+.mix-field-wide output {
+  font-size: 0.95rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+select {
+  width: 100%;
+  font: inherit;
+  color: var(--ink);
+  background: var(--surface-2);
+  border: 1.5px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  padding: 0.55rem 0.7rem;
+  min-height: 44px;
+}
+select:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 1px;
+}
+
+.voice-initial:empty::before {
+  content: "+";
+}
+
+.pron-list {
+  list-style: none;
+  margin: 0 0 0.75rem;
+  padding: 0;
+  display: grid;
+  gap: 0.6rem;
+}
+.pron-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 0.6rem;
+  align-items: end;
+  padding-bottom: 0.6rem;
+  border-bottom: 1px solid var(--line);
+}
+.pron-field label {
+  display: block;
+  font-size: 0.85rem;
+  font-weight: 700;
+  margin-bottom: 0.25rem;
+}
+.pron-field input {
+  padding: 0.5rem 0.65rem;
+}
+.pron-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.2rem;
+}
+.pron-actions .voice-preview {
+  margin-right: 0;
+}
+@media (max-width: 560px) {
+  .pron-row {
+    grid-template-columns: 1fr;
+  }
+  .mixer {
+    grid-template-columns: 1fr;
+  }
+}
+
+.tips {
+  margin: 0.25rem 0 0;
+  padding-left: 1.2rem;
+}
+.tips li + li {
+  margin-top: 0.45rem;
+}

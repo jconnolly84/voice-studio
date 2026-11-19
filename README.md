@@ -13,7 +13,7 @@ The site is static and deploys to GitHub Pages.
 - [Running it locally](#running-it-locally)
 - [Deploying to GitHub Pages](#deploying-to-github-pages)
 - [How the model is loaded and cached](#how-the-model-is-loaded-and-cached)
-- [British voices](#british-voices)
+- [Voices](#voices)
 - [Bracket cues and their limits](#bracket-cues-and-their-limits)
 - [Privacy](#privacy)
 - [File formats](#file-formats)
@@ -66,20 +66,34 @@ The workflow (`.github/workflows/deploy.yml`) uses the official `actions/configu
 - **Web Worker.** Model loading and speech generation run in a dedicated Web Worker (`src/tts.worker.ts`), so the page stays responsive. MP3 encoding runs in its own worker (`src/mp3.worker.ts`).
 - **WebGPU vs WebAssembly.** See [Browser support and performance](#browser-support-and-performance).
 
-## British voices
+## Voices
 
-| Voice    | Kokoro ID     | Notes |
-| -------- | ------------- | ----- |
-| Emma     | `bf_emma`     | Female. Trained on the most audio of the four, and usually the clearest. **Default voice.** |
-| Isabella | `bf_isabella` | Female. |
-| George   | `bm_george`   | Male. |
-| Lewis    | `bm_lewis`    | Male. |
+**Main British voices** (always shown). These are the four best-rated British voices in Kokoro:
 
-All four use Kokoro's British English (`en-gb`) phonemiser, so words like *vapour*, *colour* and *schedule* are pronounced the British way.
+| Voice    | Kokoro ID     | Kokoro grade | Notes |
+| -------- | ------------- | ------------ | ----- |
+| Emma     | `bf_emma`     | B- | Female. Trained on the most audio, and usually the clearest. **Default voice.** |
+| Isabella | `bf_isabella` | C  | Female. |
+| George   | `bm_george`   | C  | Male. |
+| Lewis    | `bm_lewis`    | D+ | Male. |
 
-Every voice card has a **preview** button. It generates a short sample at the current speaking speed, and it also selects that voice.
+**More British voices** (collapsed section): Fable (`bm_fable`, C), Daniel (`bm_daniel`, D), Alice (`bf_alice`, D) and Lily (`bf_lily`, D). Kokoro trained these on less audio, and the interface says so.
 
-**No silent substitution.** If a British voice file can't be downloaded, generation stops with a clear message naming the voice. The app never falls back to an American voice.
+**Mix your own British voice** (collapsed section). Students pick any two British voices and a blend from 10% to 90%. A Kokoro voice is a table of 510 × 256 style numbers, and the mix is the weighted average of the two tables. That's the same voice-blending approach as Kokoro's Python library. The result is a new, consistent voice somewhere between the two. Mixing is limited to British voices, because Kokoro chooses British or American pronunciation from the voice.
+
+**American English voices** (collapsed and clearly labelled): Heart (`af_heart`, A, Kokoro's highest-rated voice) and Bella (`af_bella`, A-). They're for projects that specifically need an American voice. British stays the default.
+
+All British voices use Kokoro's British English (`en-gb`) phonemiser, so words like *vapour*, *colour* and *schedule* are pronounced the British way.
+
+Every voice card, including the mix, has a **preview** button. It generates a short sample at the current speaking speed and also selects that voice.
+
+**No silent substitution.** Voice files are loaded by Voice Studio's own loader (`src/tts.worker.ts`). It checks every download (HTTP status and exact file size) and shares kokoro-js' `kokoro-voices` cache. If a voice can't be downloaded, generation stops with a message naming the voice. The app never swaps in a different voice.
+
+### Pronunciation fixes and tips
+
+Under the script editor, **Pronunciation fixes** lets students list words and how to say them, for example `Siobhan → shi-vawn`. Before speech is generated, every whole-word match, ignoring case, is replaced with the respelling. Only the spoken text changes; the script and the cues stay as written. Each row has a play button to hear the respelling. The list is saved in the browser, with up to 50 entries.
+
+**Tips for natural-sounding narration** explains how punctuation, sentence length, numbers and abbreviations affect Kokoro's delivery.
 
 The **Speaking speed** slider (0.70× to 1.30×) uses Kokoro's real `speed` parameter. Kokoro has no pitch or emotion controls, so the interface doesn't offer them.
 
@@ -114,7 +128,7 @@ Rules:
 - There are no accounts, cookies, analytics, trackers or telemetry. The libraries used send no telemetry from the browser. Transformers.js is also told not to probe the site for local model files (`allowLocalModels = false`).
 - Fonts are self-hosted (Fontsource), so there are no Google Fonts requests.
 - The only third-party network requests are the model and voice file downloads from `huggingface.co`. These are ordinary file requests, so Hugging Face sees the usual request details, such as the IP address and browser, but never the script. The page explains this in the footer.
-- The draft script, project name, chosen voice, speed and engine setting are saved in `localStorage` in that browser only, so work survives a reload. On a shared computer, students should clear the script when they finish.
+- The draft script, project name, chosen voice or mix, speed, pronunciation fixes and engine setting are saved in `localStorage` in that browser only, so work survives a reload. On a shared computer, students should clear the script when they finish.
 - `<meta name="referrer" content="no-referrer">` is set.
 
 ## File formats
@@ -148,7 +162,7 @@ OGG isn't offered, because browsers can't reliably produce it on every platform 
 ```
 index.html              Page markup (accessible, semantic)
 src/main.ts             UI controller: editor, voices, progress, playback, export
-src/tts.worker.ts       Web Worker: loads Kokoro, chooses engine, synthesises chunks
+src/tts.worker.ts       Web Worker: loads Kokoro, chooses engine, loads and mixes voices, synthesises chunks
 src/mp3.worker.ts       Web Worker: local MP3 encoding (lamejs)
 src/cues.ts             Bracket-cue parser, sentence splitter, chunker, render plan
 src/cues.test.ts        Unit tests (Vitest)
