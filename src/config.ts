@@ -1,0 +1,56 @@
+/**
+ * Central configuration for Voice Studio.
+ *
+ * MODEL CHOICE — see README "Model" section.
+ * The brief named `onnx-community/Kokoro-82M-ONNX`. That repository is the
+ * original (v0.19) ONNX export and is marked on Hugging Face as superseded by
+ * `onnx-community/Kokoro-82M-v1.0-ONNX`. The current kokoro-js library
+ * (1.1 and later) always downloads its voice files from the v1.0 repository,
+ * so pairing it with the v0.19 weights would mix incompatible voice styles.
+ * We therefore use the v1.0 export, which has the same four British voices and
+ * the same ~92 MB Q8 (`model_quantized.onnx`) file.
+ */
+export const MODEL_ID = "onnx-community/Kokoro-82M-v1.0-ONNX";
+export const MODEL_DTYPE = "q8" as const;
+export const MODEL_FILE_URL = `https://huggingface.co/${MODEL_ID}/resolve/main/onnx/model_quantized.onnx`;
+export const APPROX_MODEL_MB = 92;
+
+/** Kokoro generates 24 kHz mono audio. */
+export const MODEL_SAMPLE_RATE = 24000;
+/** Exported files use 44.1 kHz, which Audacity, Canva and every media player accept. */
+export const EXPORT_SAMPLE_RATE = 44100;
+export const MP3_KBPS = 128;
+
+export const MAX_SCRIPT_CHARS = 5000;
+
+/** Overall speaking-speed slider (Kokoro's `speed` parameter). */
+export const SPEED_MIN = 0.7;
+export const SPEED_MAX = 1.3;
+/** Final speed after cue adjustments is kept inside this range. */
+export const SPEED_HARD_MIN = 0.5;
+export const SPEED_HARD_MAX = 1.6;
+
+/** Cache names used by the libraries (for "saved on this device" checks and clearing). */
+export const CACHE_NAMES = ["transformers-cache", "kokoro-voices"];
+
+export type VoiceId = "bf_emma" | "bf_isabella" | "bm_george" | "bm_lewis";
+
+export interface VoiceInfo {
+  id: VoiceId;
+  name: string;
+  description: string;
+  gender: "Female" | "Male";
+}
+
+export const VOICES: VoiceInfo[] = [
+  { id: "bf_emma", name: "Emma", gender: "Female", description: "Trained on the most audio, so usually the clearest. The default voice." },
+  { id: "bf_isabella", name: "Isabella", gender: "Female", description: "A second female voice with a different tone." },
+  { id: "bm_george", name: "George", gender: "Male", description: "Often the clearer of the two male voices." },
+  { id: "bm_lewis", name: "Lewis", gender: "Male", description: "A second male voice with a different tone." },
+];
+
+export const DEFAULT_VOICE: VoiceId = "bf_emma";
+
+export function voiceById(id: string): VoiceInfo | undefined {
+  return VOICES.find((v) => v.id === id);
+}

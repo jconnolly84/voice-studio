@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Voice Studio turns your script into British English narration for Audacity and Canva. Speech is generated on your own device." />
+    <meta name="theme-color" content="#24123f" />
+    <meta name="referrer" content="no-referrer" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <title>Voice Studio</title>
+  </head>
+  <body>
+    <a class="skip-link" href="#script">Skip to the script editor</a>
+
+    <header class="masthead">
+      <div class="masthead-inner">
+        <div class="brand">
+          <h1 class="wordmark">Voice<br />Studio</h1>
+          <p class="tagline">Turn your script into British English narration for Audacity and Canva. The voice is made on this device, and your words never leave it.</p>
+        </div>
+        <div class="onair" id="engine-pill" data-state="idle">
+          <span class="onair-lamp" aria-hidden="true"></span>
+          <span class="onair-text" id="engine-pill-text">Voice engine not loaded</span>
+        </div>
+      </div>
+      <canvas class="meter" id="meter" aria-hidden="true"></canvas>
+    </header>
+
+    <main class="desk" id="main">
+      <section class="panel panel-script" aria-labelledby="script-heading">
+        <div class="panel-head">
+          <h2 id="script-heading">Script</h2>
+          <div class="panel-tools">
+            <button type="button" class="btn btn-quiet" id="use-example">Use the example</button>
+            <button type="button" class="btn btn-quiet" id="clear-script">Clear</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="project-name">Project name</label>
+          <input id="project-name" type="text" maxlength="60" autocomplete="off" spellcheck="false" placeholder="my-narration" aria-describedby="project-name-hint" />
+          <p class="hint" id="project-name-hint">Used for your file names, for example <span id="filename-preview">my-narration.wav</span></p>
+        </div>
+
+        <div class="field field-editor">
+          <label for="script">Your narration</label>
+          <textarea id="script" rows="14" spellcheck="true" aria-describedby="char-count script-hint" placeholder="Type or paste your narration here. Add cues in square brackets, like [pause] or [slowly]."></textarea>
+          <div class="editor-foot">
+            <p class="hint" id="script-hint">Saved in this browser only, so it’s still here if you reload.</p>
+            <p class="char-count" id="char-count" aria-live="off">0 / 5,000 characters</p>
+          </div>
+        </div>
+
+        <div class="cue-check" id="cue-check" aria-live="polite">
+          <!-- filled by main.ts -->
+        </div>
+
+        <details class="cue-guide" id="cue-guide">
+          <summary>How bracket cues work</summary>
+          <div class="cue-guide-body">
+            <p>Put directions in square brackets. They are never read aloud. A cue changes everything after it until the next cue. Use <code>[normal]</code> to go back to your usual voice.</p>
+            <table class="cue-table">
+              <caption class="visually-hidden">Bracket cues and what they really do</caption>
+              <thead>
+                <tr><th scope="col">Type this</th><th scope="col">What happens</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><code>[pause]</code> <code>[pause 1 second]</code> <code>[pause 2.5 seconds]</code></td><td>Silence at that point. Plain <code>[pause]</code> is 0.8 seconds; the longest is 10 seconds.</td></tr>
+                <tr><td><code>[slowly]</code> <code>[very slowly]</code> <code>[quickly]</code></td><td>Changes the speaking speed.</td></tr>
+                <tr><td><code>[whisper]</code> <code>[whispers]</code></td><td>Quieter and a little slower. <em>Approximation:</em> it is not a real whisper.</td></tr>
+                <tr><td><code>[shout]</code> <code>[shouts]</code> <code>[shouts in an angry voice]</code></td><td>Louder, protected from distortion. <em>Approximation:</em> it is not a real shout.</td></tr>
+                <tr><td><code>[angry]</code> <code>[sad]</code> <code>[excited]</code></td><td>Small changes to speed and volume. <em>Approximation:</em> the voice can’t really act emotions.</td></tr>
+                <tr><td><code>[normal]</code></td><td>Back to your normal speed and volume.</td></tr>
+              </tbody>
+            </table>
+            <p>Any other bracketed text, like <code>[laughs]</code>, is skipped and you’ll see a warning. A blank line between paragraphs adds a short natural gap.</p>
+          </div>
+        </details>
+      </section>
+
+      <div class="rack">
+        <section class="panel panel-voice" aria-labelledby="voice-heading">
+          <div class="panel-head">
+            <h2 id="voice-heading">Voice</h2>
+          </div>
+          <fieldset class="voices">
+            <legend class="visually-hidden">Choose a British English voice</legend>
+            <div class="voice-list" id="voice-list"><!-- filled by main.ts --></div>
+          </fieldset>
+          <p class="hint">All four are British English voices from Kokoro. Previews use the speaking speed below.</p>
+
+          <div class="field field-speed">
+            <div class="speed-row">
+              <label for="speed">Speaking speed</label>
+              <output id="speed-value" for="speed">1.00×</output>
+            </div>
+            <input id="speed" type="range" min="0.7" max="1.3" step="0.05" value="1" aria-describedby="speed-hint" />
+            <div class="speed-scale" aria-hidden="true"><span>Slower</span><button type="button" class="btn-link" id="speed-reset" tabindex="-1">Normal</button><span>Faster</span></div>
+            <p class="hint" id="speed-hint">Kokoro can change speed, but not pitch or emotion, so Voice Studio doesn’t offer those controls.</p>
+          </div>
+        </section>
+
+        <section class="panel panel-generate" aria-labelledby="generate-heading">
+          <div class="panel-head">
+            <h2 id="generate-heading">Generate</h2>
+          </div>
+
+          <div class="model-status" id="model-status">
+            <p id="model-status-text">The voice model (about 92 MB) downloads the first time you generate, then it’s saved in this browser.</p>
+            <button type="button" class="btn btn-secondary" id="load-model">Download voice model</button>
+          </div>
+
+          <button type="button" class="btn btn-primary btn-generate" id="generate">
+            <span class="btn-generate-icon" aria-hidden="true"></span>
+            <span id="generate-label">Generate narration</span>
+          </button>
+          <p class="validation" id="validation" role="alert" hidden></p>
+
+          <div class="progress" id="progress" hidden>
+            <ol class="stages" aria-label="Progress stages">
+              <li data-stage="load"><span class="stage-dot" aria-hidden="true"></span>Load model</li>
+              <li data-stage="speech"><span class="stage-dot" aria-hidden="true"></span>Generate speech</li>
+              <li data-stage="export"><span class="stage-dot" aria-hidden="true"></span>Prepare audio</li>
+            </ol>
+            <div class="bar" id="bar" role="progressbar" aria-labelledby="progress-label" aria-valuemin="0" aria-valuemax="100">
+              <div class="bar-fill" id="bar-fill"></div>
+            </div>
+            <p class="progress-label" id="progress-label">Waiting…</p>
+            <button type="button" class="btn btn-quiet btn-cancel" id="cancel">Stop</button>
+          </div>
+
+          <div class="notice" id="notice" hidden></div>
+          <div class="error" id="error" role="alert" hidden></div>
+        </section>
+      </div>
+
+      <section class="panel panel-take" id="take" aria-labelledby="take-heading" hidden>
+        <div class="panel-head">
+          <h2 id="take-heading">Your narration</h2>
+          <p class="take-meta" id="take-meta"></p>
+        </div>
+        <p class="stale" id="stale" hidden>You’ve changed the script or settings since this was made. Generate again to update it.</p>
+        <div class="waveform-wrap">
+          <canvas class="waveform" id="waveform" aria-hidden="true"></canvas>
+        </div>
+        <audio id="player" controls preload="metadata"></audio>
+        <div class="downloads">
+          <a class="btn btn-primary btn-download" id="download-wav" download>Download WAV</a>
+          <a class="btn btn-secondary btn-download" id="download-mp3" download aria-disabled="true">Preparing MP3…</a>
+        </div>
+        <p class="hint" id="format-hint">WAV is best for editing in Audacity. MP3 is smaller and works well in Canva. Both are mono, 44.1 kHz.</p>
+      </section>
+    </main>
+
+    <footer class="colophon">
+      <div class="colophon-inner">
+        <section aria-labelledby="privacy-heading">
+          <h2 id="privacy-heading">Privacy and downloads</h2>
+          <ul>
+            <li>Your script stays in this browser. It is never uploaded, and there are no accounts, analytics or trackers.</li>
+            <li>Voice Studio downloads its own files from this website, and the Kokoro voice model and voice files (about 92 MB in total) from Hugging Face (huggingface.co). Those are ordinary file downloads: your script is not sent with them.</li>
+            <li>The model is saved in your browser’s storage. If you clear browsing data, or the browser frees up space, it downloads again next time.</li>
+          </ul>
+          <p class="storage-line" id="storage-line"></p>
+          <button type="button" class="btn btn-quiet" id="clear-cache">Remove saved voice model</button>
+        </section>
+        <section aria-labelledby="engine-heading">
+          <h2 id="engine-heading">Speech engine</h2>
+          <label class="check">
+            <input type="checkbox" id="compat-mode" />
+            <span>Compatibility mode: always use the processor (WebAssembly) instead of the graphics chip (WebGPU). Try this if the voice sounds wrong or generation fails.</span>
+          </label>
+          <p class="hint">Changing this reloads the engine. Your script isn’t affected.</p>
+        </section>
+        <section aria-labelledby="credits-heading">
+          <h2 id="credits-heading">Credits</h2>
+          <p>Speech by <a href="https://huggingface.co/hexgrad/Kokoro-82M">Kokoro-82M</a> by hexgrad (Apache 2.0), run with <a href="https://github.com/hexgrad/kokoro/tree/main/kokoro.js">kokoro.js</a> and <a href="https://github.com/huggingface/transformers.js">Transformers.js</a>. MP3 encoding by <a href="https://github.com/zhuker/lamejs">lamejs</a> (LGPL). Phonemes by eSpeak NG via <a href="https://github.com/xenova/phonemizer.js">phonemizer.js</a>.</p>
+        </section>
+      </div>
+    </footer>
+
+    <div class="visually-hidden" id="announcer" role="status" aria-live="polite" aria-atomic="true"></div>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>
