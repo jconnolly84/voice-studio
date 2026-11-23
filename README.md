@@ -36,7 +36,7 @@ npm run build      # type-check, then production build into dist/
 npm run preview    # serve dist/ at http://localhost:4173
 ```
 
-The first time you generate speech, the browser downloads the model from Hugging Face (about 92 MB). After that it loads from the browser's cache.
+`npm run dev` and `npm run build` first run `scripts/fetch-model.mjs`, which downloads the model and voice files from Hugging Face (about 94 MB, pinned to a fixed commit) into `public/models/`. That only happens once; the folder is git-ignored. The first time a student generates speech, the browser downloads the model from your site (about 92 MB). After that it loads from the browser's cache.
 
 > `npm install` may warn that the install scripts for `sharp` and `onnxruntime-node` were skipped. Those are Node-only dependencies of Transformers.js that the browser app never uses, so you can ignore the warning. For the same reason, `npm audit` advisories for `sharp` (a native image library) don't affect the deployed site: it's excluded from the browser bundle.
 
@@ -60,7 +60,7 @@ The workflow (`.github/workflows/deploy.yml`) uses the official `actions/configu
 - **Model.** `onnx-community/Kokoro-82M-v1.0-ONNX`, file `onnx/model_quantized.onnx` (Q8, about 92 MB), plus small tokenizer and config files. Each voice is a separate ~0.5 MB file, fetched the first time that voice is used. See [Implementation decisions](#implementation-decisions) for why this is the v1.0 repository.
 - **Where files come from.**
   - The app's own HTML, JS, CSS, fonts and the ONNX Runtime WASM binary (about 21 MB, 5 MB compressed) come from your GitHub Pages site. Nothing is loaded from a third-party CDN.
-  - Model weights and voice files come from `huggingface.co`. They are **not** in this repository or in the Pages build.
+  - Model weights and voice files are also served from your GitHub Pages site (`models/`). The deploy workflow downloads them from Hugging Face at build time and publishes them with the site, so they are **not** committed to this repository, and students' browsers never contact `huggingface.co`.
 - **Caching.** Transformers.js stores model files with the browser Cache API (cache name `transformers-cache`). kokoro-js stores voice files in the `kokoro-voices` cache. When a student returns, the app sees the cached model and loads it automatically, without downloading it again.
 - **When it downloads again.** If the student clears browsing data or site data, uses a private window, or the browser frees space under storage pressure, the model downloads again. The interface says this. The footer also has a **Remove saved voice model** button that deletes both caches.
 - **Web Worker.** Model loading and speech generation run in a dedicated Web Worker (`src/tts.worker.ts`), so the page stays responsive. MP3 encoding runs in its own worker (`src/mp3.worker.ts`).
@@ -125,9 +125,9 @@ Rules:
 ## Privacy
 
 - Scripts are processed entirely in the browser. They are never uploaded.
-- There are no accounts, cookies, analytics, trackers or telemetry. The libraries used send no telemetry from the browser. Transformers.js is also told not to probe the site for local model files (`allowLocalModels = false`).
+- There are no accounts, cookies, analytics, trackers or telemetry. The libraries used send no telemetry from the browser. Transformers.js loads the model only from the site's `models/` folder (`allowRemoteModels = false`).
 - Fonts are self-hosted (Fontsource), so there are no Google Fonts requests.
-- The only third-party network requests are the model and voice file downloads from `huggingface.co`. These are ordinary file requests, so Hugging Face sees the usual request details, such as the IP address and browser, but never the script. The page explains this in the footer.
+- There are no third-party network requests: everything, including the model and voice files, comes from the GitHub Pages site.
 - The draft script, project name, chosen voice or mix, speed, pronunciation fixes and engine setting are saved in `localStorage` in that browser only, so work survives a reload. On a shared computer, students should clear the script when they finish.
 - `<meta name="referrer" content="no-referrer">` is set.
 
@@ -155,7 +155,7 @@ OGG isn't offered, because browsers can't reliably produce it on every platform 
   - **Compatibility mode** in the footer forces WebAssembly.
 - **Speed:** single-threaded WebAssembly on a typical school laptop produced audio at roughly 0.6× real time in testing. One minute of narration takes about 1½–2 minutes to generate, and the full 5,000-character limit (about 5 minutes of speech) could take 8–10 minutes on a slow device. The progress bar counts real completed parts. Students can press **Stop** at any time.
 - **Memory:** about 300–500 MB while running. On low-memory tablets, close other tabs.
-- **School networks:** if `huggingface.co` is blocked by a web filter, the model can't download and the app shows a clear error. Ask IT to allow `huggingface.co` and its CDN (`cdn-lfs.hf.co` / `*.huggingface.co`).
+- **School networks:** because the model is served from the Pages site itself, the app works on networks that block `huggingface.co`. It only needs `*.github.io` to be reachable.
 
 ## Project structure
 

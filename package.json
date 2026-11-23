@@ -6,7 +6,10 @@
   "type": "module",
   "license": "Apache-2.0",
   "scripts": {
+    "fetch-model": "node scripts/fetch-model.mjs",
+    "predev": "node scripts/fetch-model.mjs",
     "dev": "vite",
+    "prebuild": "node scripts/fetch-model.mjs",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run"

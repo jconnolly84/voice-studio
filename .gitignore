@@ -4,3 +4,5 @@ dist/
 .DS_Store
 Thumbs.db
 .playwright-mcp/
+# Model files are downloaded at build time (scripts/fetch-model.mjs)
+public/models/

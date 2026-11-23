@@ -6,7 +6,7 @@
  */
 import { env as hfEnv, RawAudio, Tensor } from "@huggingface/transformers";
 import { KokoroTTS } from "kokoro-js";
-import { DEFAULT_VOICE, MODEL_DTYPE, MODEL_ID, voiceById, voiceFileUrl } from "./config";
+import { DEFAULT_VOICE, MODEL_DTYPE, MODEL_ID, MODELS_BASE_URL, voiceById, voiceFileUrl } from "./config";
 import type { FromWorker, ToWorker, VoiceSpec, WebGPUVerdict } from "./messages";
 
 declare const self: DedicatedWorkerGlobalScope;
@@ -132,9 +132,10 @@ async function speak(engine: KokoroTTS, text: string, spec: VoiceSpec, speed: nu
 const CALIBRATION_VOICE: VoiceSpec = { kind: "single", id: DEFAULT_VOICE };
 
 function configureEnvironment() {
-  // Only fetch models from the Hugging Face Hub; never probe the site itself for /models/.
-  hfEnv.allowLocalModels = false;
-  hfEnv.allowRemoteModels = true;
+  // Load the model from this site's models/ folder only, never from huggingface.co.
+  hfEnv.allowLocalModels = true;
+  hfEnv.localModelPath = MODELS_BASE_URL;
+  hfEnv.allowRemoteModels = false;
   // Store downloaded files with the browser Cache API (transformers.js' supported cache).
   hfEnv.useBrowserCache = true;
   const onnx = hfEnv.backends.onnx;
@@ -288,7 +289,7 @@ function errorText(err: unknown): string {
 function classifyLoadError(err: unknown): string {
   const msg = errorText(err);
   if (/fetch|network|Failed to fetch|NetworkError|load failed/i.test(msg)) {
-    return "The voice model couldn’t be downloaded. Check your internet connection (some school networks block huggingface.co) and try again.";
+    return "The voice model couldn’t be downloaded. Check your internet connection and try again.";
   }
   if (/quota|storage/i.test(msg)) {
     return "Your browser ran out of storage space for the voice model. Free some space or clear old site data, then try again.";

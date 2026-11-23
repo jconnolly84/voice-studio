@@ -12,7 +12,14 @@
  */
 export const MODEL_ID = "onnx-community/Kokoro-82M-v1.0-ONNX";
 export const MODEL_DTYPE = "q8" as const;
-export const MODEL_FILE_URL = `https://huggingface.co/${MODEL_ID}/resolve/main/onnx/model_quantized.onnx`;
+/**
+ * The model files are served from this site (public/models/, filled by
+ * scripts/fetch-model.mjs at build time), not from huggingface.co, which some
+ * school networks block. config.ts is bundled into files in assets/ (and lives
+ * in src/ during development), so "../models/" is the site's models folder.
+ */
+export const MODELS_BASE_URL = new URL("../models/", import.meta.url).href;
+export const MODEL_FILE_URL = `${MODELS_BASE_URL}${MODEL_ID}/onnx/model_quantized.onnx`;
 export const APPROX_MODEL_MB = 92;
 
 /** Kokoro generates 24 kHz mono audio. */
@@ -97,5 +104,5 @@ export function mixLabel(mix: VoiceMix): string {
 }
 
 export function voiceFileUrl(id: string): string {
-  return `https://huggingface.co/${MODEL_ID}/resolve/main/voices/${id}.bin`;
+  return `${MODELS_BASE_URL}${MODEL_ID}/voices/${id}.bin`;
 }
