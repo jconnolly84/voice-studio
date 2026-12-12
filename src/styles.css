@@ -1208,3 +1208,18 @@ select:focus-visible {
 .tips li + li {
   margin-top: 0.45rem;
 }
+
+/* Tutorials drop-down (public/tutorials-menu.js + public/tutorials.json) */
+.masthead-side { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; justify-content: flex-end; }
+.tut-menu { position: relative; }
+.tut-menu > summary { list-style: none; cursor: pointer; padding: 0.5rem 0.95rem; border-radius: 999px; border: 1px solid rgba(255, 244, 232, 0.25); background: rgba(20, 8, 38, 0.45); color: var(--amber); font-size: 0.92rem; font-weight: 700; white-space: nowrap; }
+.tut-menu > summary::-webkit-details-marker { display: none; }
+.tut-menu[open] > summary { background: rgba(255, 244, 232, 0.15); }
+.tut-panel { position: absolute; right: 0; top: calc(100% + 8px); z-index: 50; width: min(440px, calc(100vw - 30px)); max-height: 76vh; overflow: auto; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 34px rgba(20, 8, 38, 0.35); padding: 6px 16px 12px; line-height: 1.5; font-size: 0.95rem; }
+.tut-panel p { margin: 0.6rem 0; color: var(--muted); }
+.tut-panel ul { list-style: none; margin: 0; padding: 0; }
+.tut-panel li a { display: block; padding: 7px 6px; border-bottom: 1px solid var(--line); text-decoration: none; color: var(--ink); }
+.tut-panel li a:hover, .tut-panel li a:focus-visible { background: var(--tint); }
+.tut-panel small { color: var(--muted); }
+.tut-panel .tut-all a { font-weight: 700; border-bottom: 0; color: var(--magenta); }
+@media (max-width: 560px) { .masthead-side { justify-content: flex-start; } .tut-panel { left: 0; right: auto; } }

@@ -7,6 +7,7 @@
     <meta name="theme-color" content="#24123f" />
     <meta name="referrer" content="no-referrer" />
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <script src="./tutorials-menu.js" defer></script>
     <title>Voice Studio</title>
   </head>
   <body>
@@ -18,9 +19,19 @@
           <h1 class="wordmark">Voice<br />Studio</h1>
           <p class="tagline">Turn your script into British English narration for Audacity and Canva. The voice is made on this device, and your words never leave it.</p>
         </div>
-        <div class="onair" id="engine-pill" data-state="idle">
-          <span class="onair-lamp" aria-hidden="true"></span>
-          <span class="onair-text" id="engine-pill-text">Voice engine not loaded</span>
+        <div class="masthead-side">
+          <div class="onair" id="engine-pill" data-state="idle">
+            <span class="onair-lamp" aria-hidden="true"></span>
+            <span class="onair-text" id="engine-pill-text">Voice engine not loaded</span>
+          </div>
+          <details id="tutorial-videos" class="tut-menu">
+            <summary title="Video guides for each step">Tutorials &#9662;</summary>
+            <div class="tut-panel">
+              <p>Video guides open in a new tab, so you can watch, pause and do each step here.</p>
+              <p role="status" aria-live="polite">Loading tutorials…</p>
+              <ul></ul>
+            </div>
+          </details>
         </div>
       </div>
       <canvas class="meter" id="meter" aria-hidden="true"></canvas>
